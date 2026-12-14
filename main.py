@@ -1,4 +1,5 @@
-
+from fastapi.responses import FileResponse
+from pathlib import Path
 import os
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -9,15 +10,19 @@ from openai import AsyncOpenAI
 
 load_dotenv()
 
-app = FastAPI(title="POCONEAI API")
+app = FastAPI(title="POCONEAI AP
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+@app.get("/")
+async def home():
+    html_file = Path(__file__).parent / "index.html"
+
+    if not html_file.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Nie znaleziono index.html"
+        )
+
+    return FileResponse(html_file)
 
 API_KEY = os.getenv("OPENAI_API_KEY")
 MODEL = os.getenv("OPENAI_MODEL", "gpt-6.2-sol")
@@ -40,7 +45,7 @@ async def home():
     return {
         "status": "online",
         "app": "POCONEAI",
-        "message": "POCONEAI działa!"
+        "message": "POCONEAI działa!
     }
 
 
