@@ -10,7 +10,7 @@ from openai import AsyncOpenAI
 
 load_dotenv()
 
-app = FastAPI(title="POCONEAI AP
+app = FastAPI(title="POCONEAI API")
 
 @app.get("/")
 async def home():
