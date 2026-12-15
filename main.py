@@ -1,5 +1,5 @@
 
-            status_code=404,from fastapi.responses import FileResponse
+            from fastapi.responses import FileResponse
 from pathlib import Path
 import os
 from dotenv import load_dotenv
