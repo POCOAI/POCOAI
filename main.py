@@ -45,7 +45,7 @@ async def home():
     return {
         "status": "online",
         "app": "POCONEAI",
-        "message": "POCONEAI działa!
+        message: "POCONEAI działa!"
     }
 
 
