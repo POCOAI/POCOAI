@@ -1,4 +1,5 @@
-from fastapi.responses import FileResponse
+
+            status_code=404,from fastapi.responses import FileResponse
 from pathlib import Path
 import os
 from dotenv import load_dotenv
@@ -18,7 +19,6 @@ async def home():
 
     if not html_file.exists():
         raise HTTPException(
-            status_code=404,
             detail="Nie znaleziono index.html"
         )
 
