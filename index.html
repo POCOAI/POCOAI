@@ -2,53 +2,217 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
-  <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#000000">
-  
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>POCONEAI</title>
+
 <style>
+* {
+    box-sizing: border-box;
+}
+
 body {
-  margin: 0;
-  background: #101114;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #10131d;
+    color: white;
 }
+
 header {
-  padding: 25px;
-  background: #1c1d22;
-  font-size: 28px;
-  font-weight: bold;
+    padding: 20px;
+    text-align: center;
+    background: #191f30;
+    border-bottom: 1px solid #30394f;
 }
-main { padding: 50px 20px; }
+
+header h1 {
+    margin: 0;
+    color: #62a5ff;
+}
+
+header p {
+    color: #aab5c8;
+    margin-bottom: 0;
+}
+
+#chat {
+    max-width: 800px;
+    margin: auto;
+    padding: 15px;
+    height: calc(100dvh - 170px);
+    overflow-y: auto;
+}
+
+.message {
+    padding: 13px 16px;
+    margin: 12px 0;
+    border-radius: 15px;
+    max-width: 85%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.user {
+    background: #245caa;
+    margin-left: auto;
+}
+
+.ai {
+    background: #252d40;
+    margin-right: auto;
+}
+
+#status {
+    text-align: center;
+    color: #aab5c8;
+    padding: 5px;
+    font-size: 13px;
+}
+
+footer {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    padding: 12px;
+    background: #191f30;
+    display: flex;
+    gap: 8px;
+}
+
 input {
-  padding: 15px;
-  width: 80%;
-  border-radius: 12px;
-  border: none;
-  margin-top: 20px;
+    flex: 1;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid #3c4963;
+    border-radius: 12px;
+    background: #10131d;
+    color: white;
+    font-size: 16px;
 }
+
 button {
-  padding: 14px 25px;
-  background: #d6b34a;
-  border: none;
-  border-radius: 12px;
-  margin-top: 15px;
-  font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    padding: 0 20px;
+    background: #2879e8;
+    color: white;
+    font-weight: bold;
+    font-size: 16px;
+}
+
+button:disabled {
+    opacity: 0.5;
 }
 </style>
 </head>
+
 <body>
-<header>POCONEAI</header>
-<main>
-<h1>Witaj w POCONEAI!</h1>
-<p>Twój własny asystent AI.</p>
-<input placeholder="Napisz wiadomość..." />
-<br>
-<button>Wyślij</button>
-</main>
+
+<header>
+    <h1>POCONEAI</h1>
+    <p>Twój inteligentny asystent AI</p>
+</header>
+
+<div id="chat">
+    <div class="message ai">
+        Cześć! Jestem POCONEAI. Jak mogę Ci pomóc?
+    </div>
+</div>
+
+<div id="status">Gotowy do rozmowy</div>
+
+<footer>
+    <input
+        id="message"
+        type="text"
+        placeholder="Napisz wiadomość..."
+        autocomplete="off"
+    >
+    <button id="send">Wyślij</button>
+</footer>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("message");
+const send = document.getElementById("send");
+const statusText = document.getElementById("status");
+
+let history = [];
+let busy = false;
+
+function addMessage(text, type) {
+    const div = document.createElement("div");
+    div.className = "message " + type;
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+async function sendMessage() {
+    const message = input.value.trim();
+
+    if (!message || busy) return;
+
+    addMessage(message, "user");
+    input.value = "";
+
+    busy = true;
+    send.disabled = true;
+    statusText.textContent = "POCONEAI pisze...";
+
+    try {
+        const response = await fetch("/chat", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                message: message,
+                history: history
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Błąd serwera: " + response.status
+            );
+        }
+
+        if (!data.reply) {
+            throw new Error("Serwer nie zwrócił odpowiedzi AI.");
+        }
+
+        addMessage(data.reply, "ai");
+
+        history.push(
+            { role: "user", content: message },
+            { role: "assistant", content: data.reply }
+        );
+
+        history = history.slice(-20);
+
+        statusText.textContent = "Połączono";
+
+    } catch (error) {
+        addMessage("Błąd: " + error.message, "ai");
+        statusText.textContent = "Nie udało się uzyskać odpowiedzi";
+    } finally {
+        busy = false;
+        send.disabled = false;
+        input.focus();
+    }
+}
+
+send.addEventListener("click", sendMessage);
+
+input.addEventListener("keydown", function(event) {
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+});
+</script>
+
 </body>
 </html>
