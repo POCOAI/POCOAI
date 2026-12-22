@@ -2,19 +2,22 @@
 import os
 import logging
 from pathlib import Path
+from typing import Literal
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from typing import Literal
 from openai import AsyncOpenAI
 
+# Konfiguracja
 logging.basicConfig(level=logging.INFO)
 load_dotenv()
 
 app = FastAPI(title="POCONEAI API")
 
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -23,12 +26,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# OpenAI
 API_KEY = os.getenv("OPENAI_API_KEY")
-MODEL = os.getenv("OPENAI_MODEL")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 client = AsyncOpenAI(api_key=API_KEY) if API_KEY else None
 
 
+# Modele wiadomości
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
@@ -39,6 +44,7 @@ class ChatRequest(BaseModel):
     history: list[ChatMessage] = Field(default_factory=list)
 
 
+# Strona główna
 @app.get("/")
 async def home():
     html_file = Path(__file__).parent / "index.html"
@@ -53,6 +59,7 @@ async def home():
     }
 
 
+# Kontrola działania
 @app.get("/health")
 async def health():
     return {
@@ -61,8 +68,15 @@ async def health():
     }
 
 
+# Czat AI
 @app.post("/chat")
 async def chat(data: ChatRequest):
+
+    if not client:
+        raise HTTPException(
+            status_code=503,
+            detail="Brakuje klucza OPENAI_API_KEY."
+        )
 
     if not data.message.strip():
         raise HTTPException(
@@ -70,30 +84,12 @@ async def chat(data: ChatRequest):
             detail="Wiadomość nie może być pusta."
         )
 
-    if len(data.message) > 10000:
-        raise HTTPException(
-            status_code=400,
-            detail="Wiadomość jest za długa."
-        )
-
-    if client is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Brakuje klucza OPENAI_API_KEY."
-        )
-
-    if not MODEL:
-        raise HTTPException(
-            status_code=503,
-            detail="Brakuje ustawienia OPENAI_MODEL."
-        )
-
     messages = [
         {
             "role": "system",
             "content": (
                 "Jesteś POCONEAI, pomocnym asystentem AI. "
-                "Odpowiadasz po polsku, jasno i przyjaźnie."
+                "Odpowiadasz po polsku, jasno i konkretnie."
             )
         }
     ]
@@ -101,7 +97,7 @@ async def chat(data: ChatRequest):
     for item in data.history[-20:]:
         messages.append({
             "role": item.role,
-            "content": item.content[:10000]
+            "content": item.content
         })
 
     messages.append({
@@ -110,19 +106,33 @@ async def chat(data: ChatRequest):
     })
 
     try:
-        response = await client.responses.create(
+        result = await client.chat.completions.create(
             model=MODEL,
-            input=messages
+            messages=messages,
+            temperature=0.7
         )
 
+        answer = result.choices[0].message.content
+
+        if not answer:
+            raise HTTPException(
+                status_code=502,
+                detail="AI zwróciło pustą odpowiedź."
+            )
+
         return {
-            "status": "success",
-            "reply": response.output_text
+            "reply": answer,
+            "response": answer,
+            "answer": answer
         }
+
+    except HTTPException:
+        raise
 
     except Exception:
         logging.exception("Blad OpenAI API")
+
         raise HTTPException(
             status_code=502,
-            detail="Nie udalo sie uzyskac odpowiedzi AI."
+            detail="Nie udało się uzyskać odpowiedzi AI."
         )
